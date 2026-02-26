@@ -61,7 +61,7 @@ export default function Dashboard() {
   const { data: stats, isLoading } = useQuery({
     queryKey: ["stats"],
     queryFn: api.stats,
-    refetchInterval: 10000,
+    refetchInterval: 30000,
   });
 
   const { data: nodes } = useQuery({

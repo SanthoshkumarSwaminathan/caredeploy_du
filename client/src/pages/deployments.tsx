@@ -37,7 +37,7 @@ export default function Deployments() {
   const { data: deployments, isLoading } = useQuery({
     queryKey: ["deployments"],
     queryFn: api.deployments.list,
-    refetchInterval: 5000,
+    refetchInterval: 30000,
   });
 
   const { data: apps } = useQuery({
