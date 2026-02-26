@@ -59,6 +59,29 @@ export const databaseConfigs = pgTable("database_configs", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const schemaMappings = pgTable("schema_mappings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  applicationId: varchar("application_id").notNull(),
+  version: text("version").notNull(),
+  sourceTable: text("source_table").notNull(),
+  sourceField: text("source_field").notNull(),
+  sourceType: text("source_type").notNull(),
+  targetTable: text("target_table").notNull(),
+  targetField: text("target_field").notNull(),
+  targetType: text("target_type").notNull(),
+  transformRule: text("transform_rule"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertSchemaMappingSchema = createInsertSchema(schemaMappings).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertSchemaMapping = z.infer<typeof insertSchemaMappingSchema>;
+export type SchemaMapping = typeof schemaMappings.$inferSelect;
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,

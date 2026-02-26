@@ -6,6 +6,7 @@ import {
   insertApplicationSchema,
   insertDeploymentSchema,
   insertDatabaseConfigSchema,
+  insertSchemaMappingSchema,
 } from "@shared/schema";
 
 export async function registerRoutes(
@@ -132,6 +133,69 @@ export async function registerRoutes(
   app.delete("/api/databases/:id", async (req, res) => {
     const deleted = await storage.deleteDatabaseConfig(req.params.id);
     if (!deleted) return res.status(404).json({ message: "Config not found" });
+    res.status(204).send();
+  });
+
+  // Schema Mappings
+  app.get("/api/mappings", async (_req, res) => {
+    const mappings = await storage.getSchemaMappings();
+    res.json(mappings);
+  });
+
+  app.get("/api/mappings/app/:appId", async (req, res) => {
+    const mappings = await storage.getSchemaMappingsByApp(req.params.appId);
+    res.json(mappings);
+  });
+
+  app.get("/api/mappings/app/:appId/version/:version", async (req, res) => {
+    const mappings = await storage.getSchemaMappingsByAppVersion(req.params.appId, req.params.version);
+    res.json(mappings);
+  });
+
+  app.post("/api/mappings", async (req, res) => {
+    const parsed = insertSchemaMappingSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.message });
+    const mapping = await storage.createSchemaMapping(parsed.data);
+    res.status(201).json(mapping);
+  });
+
+  app.post("/api/mappings/bulk", async (req, res) => {
+    if (!Array.isArray(req.body)) return res.status(400).json({ message: "Expected array" });
+    const results = [];
+    for (const item of req.body) {
+      const parsed = insertSchemaMappingSchema.safeParse(item);
+      if (!parsed.success) return res.status(400).json({ message: parsed.error.message });
+      results.push(parsed.data);
+    }
+    const mappings = await storage.createSchemaMappingsBulk(results);
+    res.status(201).json(mappings);
+  });
+
+  app.post("/api/mappings/copy", async (req, res) => {
+    const { applicationId, fromVersion, toVersion } = req.body;
+    if (!applicationId || !fromVersion || !toVersion) {
+      return res.status(400).json({ message: "applicationId, fromVersion, toVersion required" });
+    }
+    const mappings = await storage.copyMappingsToVersion(applicationId, fromVersion, toVersion);
+    res.status(201).json(mappings);
+  });
+
+  app.patch("/api/mappings/:id", async (req, res) => {
+    const parsed = insertSchemaMappingSchema.partial().safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.message });
+    const mapping = await storage.updateSchemaMapping(req.params.id, parsed.data);
+    if (!mapping) return res.status(404).json({ message: "Mapping not found" });
+    res.json(mapping);
+  });
+
+  app.delete("/api/mappings/:id", async (req, res) => {
+    const deleted = await storage.deleteSchemaMapping(req.params.id);
+    if (!deleted) return res.status(404).json({ message: "Mapping not found" });
+    res.status(204).send();
+  });
+
+  app.delete("/api/mappings/app/:appId/version/:version", async (req, res) => {
+    await storage.deleteSchemaMappingsByAppVersion(req.params.appId, req.params.version);
     res.status(204).send();
   });
 

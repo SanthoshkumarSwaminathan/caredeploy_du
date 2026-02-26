@@ -5,6 +5,7 @@ import {
   AppWindow,
   Rocket,
   Database,
+  TableProperties,
   ChevronRight,
   Hexagon,
 } from "lucide-react";
@@ -15,6 +16,7 @@ const navItems = [
   { href: "/apps", label: "Applications", icon: AppWindow },
   { href: "/deployments", label: "Deployments", icon: Rocket },
   { href: "/databases", label: "Databases", icon: Database },
+  { href: "/mappings", label: "Schema Mapping", icon: TableProperties },
 ];
 
 function Sidebar() {

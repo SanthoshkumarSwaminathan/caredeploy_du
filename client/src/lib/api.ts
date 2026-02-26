@@ -1,5 +1,5 @@
 import { queryClient } from "./queryClient";
-import type { EdgeNode, Application, Deployment, DatabaseConfig } from "@shared/schema";
+import type { EdgeNode, Application, Deployment, DatabaseConfig, SchemaMapping } from "@shared/schema";
 
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -56,6 +56,17 @@ export const api = {
     create: (data: Partial<DatabaseConfig>) => fetchJson<DatabaseConfig>("/api/databases", { method: "POST", body: JSON.stringify(data) }),
     update: (id: string, data: Partial<DatabaseConfig>) => fetchJson<DatabaseConfig>(`/api/databases/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
     delete: (id: string) => fetchJson<void>(`/api/databases/${id}`, { method: "DELETE" }),
+  },
+
+  mappings: {
+    list: () => fetchJson<SchemaMapping[]>("/api/mappings"),
+    byApp: (appId: string) => fetchJson<SchemaMapping[]>(`/api/mappings/app/${appId}`),
+    byAppVersion: (appId: string, version: string) => fetchJson<SchemaMapping[]>(`/api/mappings/app/${appId}/version/${version}`),
+    create: (data: Partial<SchemaMapping>) => fetchJson<SchemaMapping>("/api/mappings", { method: "POST", body: JSON.stringify(data) }),
+    createBulk: (data: Partial<SchemaMapping>[]) => fetchJson<SchemaMapping[]>("/api/mappings/bulk", { method: "POST", body: JSON.stringify(data) }),
+    copyToVersion: (applicationId: string, fromVersion: string, toVersion: string) => fetchJson<SchemaMapping[]>("/api/mappings/copy", { method: "POST", body: JSON.stringify({ applicationId, fromVersion, toVersion }) }),
+    update: (id: string, data: Partial<SchemaMapping>) => fetchJson<SchemaMapping>(`/api/mappings/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+    delete: (id: string) => fetchJson<void>(`/api/mappings/${id}`, { method: "DELETE" }),
   },
 };
 

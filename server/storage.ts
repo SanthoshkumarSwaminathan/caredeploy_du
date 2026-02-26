@@ -1,12 +1,13 @@
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and } from "drizzle-orm";
 import { db } from "./db";
 import {
-  users, edgeNodes, applications, deployments, databaseConfigs,
+  users, edgeNodes, applications, deployments, databaseConfigs, schemaMappings,
   type User, type InsertUser,
   type EdgeNode, type InsertEdgeNode,
   type Application, type InsertApplication,
   type Deployment, type InsertDeployment,
   type DatabaseConfig, type InsertDatabaseConfig,
+  type SchemaMapping, type InsertSchemaMapping,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -38,6 +39,17 @@ export interface IStorage {
   createDatabaseConfig(config: InsertDatabaseConfig): Promise<DatabaseConfig>;
   updateDatabaseConfig(id: string, data: Partial<InsertDatabaseConfig>): Promise<DatabaseConfig | undefined>;
   deleteDatabaseConfig(id: string): Promise<boolean>;
+
+  getSchemaMappings(): Promise<SchemaMapping[]>;
+  getSchemaMappingsByApp(appId: string): Promise<SchemaMapping[]>;
+  getSchemaMappingsByAppVersion(appId: string, version: string): Promise<SchemaMapping[]>;
+  getSchemaMapping(id: string): Promise<SchemaMapping | undefined>;
+  createSchemaMapping(mapping: InsertSchemaMapping): Promise<SchemaMapping>;
+  createSchemaMappingsBulk(mappings: InsertSchemaMapping[]): Promise<SchemaMapping[]>;
+  updateSchemaMapping(id: string, data: Partial<InsertSchemaMapping>): Promise<SchemaMapping | undefined>;
+  deleteSchemaMapping(id: string): Promise<boolean>;
+  deleteSchemaMappingsByAppVersion(appId: string, version: string): Promise<boolean>;
+  copyMappingsToVersion(appId: string, fromVersion: string, toVersion: string): Promise<SchemaMapping[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -153,6 +165,62 @@ export class DatabaseStorage implements IStorage {
   async deleteDatabaseConfig(id: string): Promise<boolean> {
     const result = await db.delete(databaseConfigs).where(eq(databaseConfigs.id, id)).returning();
     return result.length > 0;
+  }
+
+  async getSchemaMappings(): Promise<SchemaMapping[]> {
+    return db.select().from(schemaMappings).orderBy(desc(schemaMappings.createdAt));
+  }
+
+  async getSchemaMappingsByApp(appId: string): Promise<SchemaMapping[]> {
+    return db.select().from(schemaMappings).where(eq(schemaMappings.applicationId, appId)).orderBy(schemaMappings.sourceTable, schemaMappings.sourceField);
+  }
+
+  async getSchemaMappingsByAppVersion(appId: string, version: string): Promise<SchemaMapping[]> {
+    return db.select().from(schemaMappings).where(and(eq(schemaMappings.applicationId, appId), eq(schemaMappings.version, version))).orderBy(schemaMappings.sourceTable, schemaMappings.sourceField);
+  }
+
+  async getSchemaMapping(id: string): Promise<SchemaMapping | undefined> {
+    const [mapping] = await db.select().from(schemaMappings).where(eq(schemaMappings.id, id));
+    return mapping;
+  }
+
+  async createSchemaMapping(mapping: InsertSchemaMapping): Promise<SchemaMapping> {
+    const [created] = await db.insert(schemaMappings).values(mapping).returning();
+    return created;
+  }
+
+  async createSchemaMappingsBulk(mappings: InsertSchemaMapping[]): Promise<SchemaMapping[]> {
+    if (mappings.length === 0) return [];
+    return db.insert(schemaMappings).values(mappings).returning();
+  }
+
+  async updateSchemaMapping(id: string, data: Partial<InsertSchemaMapping>): Promise<SchemaMapping | undefined> {
+    const [updated] = await db.update(schemaMappings).set(data).where(eq(schemaMappings.id, id)).returning();
+    return updated;
+  }
+
+  async deleteSchemaMapping(id: string): Promise<boolean> {
+    const result = await db.delete(schemaMappings).where(eq(schemaMappings.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async deleteSchemaMappingsByAppVersion(appId: string, version: string): Promise<boolean> {
+    const result = await db.delete(schemaMappings).where(and(eq(schemaMappings.applicationId, appId), eq(schemaMappings.version, version))).returning();
+    return result.length > 0;
+  }
+
+  async copyMappingsToVersion(appId: string, fromVersion: string, toVersion: string): Promise<SchemaMapping[]> {
+    const existingTarget = await this.getSchemaMappingsByAppVersion(appId, toVersion);
+    if (existingTarget.length > 0) {
+      await db.delete(schemaMappings).where(and(eq(schemaMappings.applicationId, appId), eq(schemaMappings.version, toVersion)));
+    }
+    const source = await this.getSchemaMappingsByAppVersion(appId, fromVersion);
+    if (source.length === 0) return [];
+    const newMappings = source.map(({ id, createdAt, version, ...rest }) => ({
+      ...rest,
+      version: toVersion,
+    }));
+    return this.createSchemaMappingsBulk(newMappings as InsertSchemaMapping[]);
   }
 }
 

@@ -8,6 +8,7 @@ import Nodes from "@/pages/nodes";
 import Applications from "@/pages/applications";
 import Deployments from "@/pages/deployments";
 import Databases from "@/pages/databases";
+import SchemaMappings from "@/pages/schema-mappings";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -18,6 +19,7 @@ function Router() {
       <Route path="/apps" component={Applications} />
       <Route path="/deployments" component={Deployments} />
       <Route path="/databases" component={Databases} />
+      <Route path="/mappings" component={SchemaMappings} />
       <Route component={NotFound} />
     </Switch>
   );

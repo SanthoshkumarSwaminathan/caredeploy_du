@@ -15,6 +15,7 @@ A fleet management dashboard for transitioning Replit prototype apps to self-hos
 - **Applications**: Apps to deploy (name, repo, port, env vars, status)
 - **Deployments**: Deployment records linking apps to nodes (version, status, logs)
 - **Database Configs**: Centralized PostgreSQL connection configurations (host, pool size, schema prefix)
+- **Schema Mappings**: Field-level translation rules from each app's original DB schema to the unified central DB (versioned per app)
 
 ## Key Files
 
@@ -24,7 +25,7 @@ A fleet management dashboard for transitioning Replit prototype apps to self-hos
 - `server/routes.ts` — REST API routes (/api/*)
 - `client/src/components/layout.tsx` — Sidebar + layout shell
 - `client/src/lib/api.ts` — Typed API client
-- `client/src/pages/` — Dashboard, Nodes, Applications, Deployments, Databases
+- `client/src/pages/` — Dashboard, Nodes, Applications, Deployments, Databases, Schema Mappings
 
 ## API Routes
 
@@ -35,6 +36,9 @@ All prefixed with `/api`:
 - `GET /deployments/app/:appId`, `GET /deployments/node/:nodeId`
 - `GET/POST /databases`, `GET/PATCH/DELETE /databases/:id`
 - `GET /stats` — Dashboard aggregate stats
+- `GET /mappings`, `POST /mappings`, `POST /mappings/bulk`, `POST /mappings/copy`
+- `GET /mappings/app/:appId`, `GET /mappings/app/:appId/version/:version`
+- `PATCH /mappings/:id`, `DELETE /mappings/:id`, `DELETE /mappings/app/:appId/version/:version`
 
 ## Design System
 
