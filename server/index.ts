@@ -55,6 +55,9 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  const { seedIfEmpty } = await import("./seed");
+  await seedIfEmpty();
+
   await registerRoutes(httpServer, app);
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
