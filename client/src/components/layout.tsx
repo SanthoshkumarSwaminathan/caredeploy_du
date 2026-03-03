@@ -34,7 +34,7 @@ function Sidebar() {
             CareDeploy
           </span>
           <span className="text-[9px] font-mono text-sidebar-accent-foreground uppercase tracking-widest">
-            Edge Mgr
+            Edge Manager
           </span>
         </div>
       </div>
