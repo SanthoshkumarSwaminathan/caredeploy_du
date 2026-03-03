@@ -1,3 +1,5 @@
+import careflowLogoSrc from "@assets/CF_Logo_schattiert_1772535469600.png";
+
 export type LogoSize = "xs" | "sm" | "md" | "lg" | "xl" | "hero";
 
 const sizeClasses: Record<LogoSize, string> = {
@@ -8,13 +10,6 @@ const sizeClasses: Record<LogoSize, string> = {
   xl: "h-20 w-auto",
   hero: "w-[60vw] max-w-[500px] min-w-[220px] h-auto",
 };
-
-let careflowLogoSrc: string | undefined;
-try {
-  careflowLogoSrc = new URL("@assets/CF_Logo_schattiert_1770733929107.png", import.meta.url).href;
-} catch {
-  careflowLogoSrc = undefined;
-}
 
 interface CareFlowLogoProps {
   size?: LogoSize;
@@ -30,35 +25,13 @@ export function CareFlowLogo({
   "data-testid": testId = "img-careflow-logo",
 }: CareFlowLogoProps) {
   const shadowClass = withShadow ? "drop-shadow-lg" : "";
-
-  if (careflowLogoSrc) {
-    return (
-      <img
-        src={careflowLogoSrc}
-        alt="CareFlow Systems"
-        className={`${sizeClasses[size]} ${shadowClass} ${className}`.trim()}
-        data-testid={testId}
-      />
-    );
-  }
-
-  const textSizes: Record<LogoSize, string> = {
-    xs: "text-sm",
-    sm: "text-base",
-    md: "text-lg",
-    lg: "text-xl",
-    xl: "text-2xl",
-    hero: "text-4xl",
-  };
-
   return (
-    <span
-      className={`font-bold tracking-tight ${textSizes[size]} ${shadowClass} ${className}`.trim()}
-      style={{ fontFamily: '"AA Stetica Medium", sans-serif', color: "#2e5cbf" }}
+    <img
+      src={careflowLogoSrc}
+      alt="CareFlow Systems"
+      className={`${sizeClasses[size]} ${shadowClass} ${className}`.trim()}
       data-testid={testId}
-    >
-      CareFlow
-    </span>
+    />
   );
 }
 
