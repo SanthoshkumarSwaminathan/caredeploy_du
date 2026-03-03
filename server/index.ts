@@ -55,9 +55,6 @@ app.use((req, res, next) => {
 });
 
 (async () => {
-  const { seedIfEmpty } = await import("./seed");
-  await seedIfEmpty();
-
   await registerRoutes(httpServer, app);
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
@@ -80,7 +77,7 @@ app.use((req, res, next) => {
     await setupVite(httpServer, app);
   }
 
-  const port = parseInt(process.env.PORT || "5000", 10);
+  const port = 5000;
   httpServer.listen(
     {
       port,
@@ -89,6 +86,12 @@ app.use((req, res, next) => {
     },
     () => {
       log(`serving on port ${port}`);
+
+      import("./seed").then(({ seedIfEmpty }) => {
+        seedIfEmpty().catch((err) => {
+          console.error("Seed failed (non-fatal):", err);
+        });
+      });
     },
   );
 })();
