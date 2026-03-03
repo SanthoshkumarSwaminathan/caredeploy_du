@@ -1,4 +1,4 @@
-import careflowLogoSrc from "@assets/CF_Logo_schattiert_1772535469600.png";
+import careflowLogoSrc from "@assets/CF_Logo_schattiert_12.00.34_1772535657624.png";
 
 export type LogoSize = "xs" | "sm" | "md" | "lg" | "xl" | "hero";
 
