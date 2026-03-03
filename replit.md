@@ -1,6 +1,6 @@
-# FleetDeck — Edge Deployment Manager
+# CareDeploy — Edge Deployment Manager
 
-A fleet management dashboard for transitioning Replit prototype apps to self-hosted Linux edge servers with a unified PostgreSQL database strategy.
+A CareFlow Systems deployment dashboard for transitioning Replit prototype apps to self-hosted Linux edge servers with a unified PostgreSQL database strategy.
 
 ## Architecture
 
@@ -42,6 +42,18 @@ All prefixed with `/api`:
 
 ## Design System
 
-- Dark "mission control" aesthetic with Space Grotesk (display), Inter (body), JetBrains Mono (code)
+- CareFlow Systems branding with `@/stylesheet` module (Logo, ThemeProvider, UserMenu, CopyRight, LanguageSelector)
+- Dark "mission control" aesthetic with DM Sans (display/body), Fira Code (mono), AA Stetica Medium (brand)
+- CareFlow blue primary (#2e5cbf), secondary (#008ed3)
 - Terminal-inspired status colors: green (online), amber (degraded), red (failed), cyan (info)
 - Consistent card-based layout with subtle animations
+
+## Stylesheet Module (`client/src/stylesheet/`)
+
+Shared CareFlow branding components importable via `@/stylesheet`:
+- `CareFlowLogo` — Logo image component with size variants
+- `ThemeProvider` / `useTheme` — Light/dark theme context
+- `LanguageSelector` / `useLanguage` — Multi-language selector (DE, EN, FR, ES, IT)
+- `UserMenu` — User avatar, logout, theme toggle
+- `CopyRight` — Copyright footer with version
+- `colors`, `gradients`, `careflowStyles` — Design tokens

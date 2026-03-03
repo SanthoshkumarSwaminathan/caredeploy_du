@@ -77,17 +77,17 @@
   --sidebar: 222 25% 8%;
   --sidebar-foreground: 220 15% 85%;
   --sidebar-border: 222 20% 15%;
-  --sidebar-primary: 162 72% 45%;
+  --sidebar-primary: 222 61% 47%;
   --sidebar-primary-foreground: 0 0% 100%;
   --sidebar-accent: 222 20% 14%;
   --sidebar-accent-foreground: 220 15% 75%;
-  --sidebar-ring: 162 72% 45%;
+  --sidebar-ring: 222 61% 47%;
 
   --popover: 0 0% 100%;
   --popover-foreground: 220 25% 10%;
   --popover-border: 220 15% 88%;
 
-  --primary: 162 72% 40%;
+  --primary: 222 61% 47%;
   --primary-foreground: 0 0% 100%;
 
   --secondary: 220 15% 92%;
@@ -103,9 +103,9 @@
   --destructive-foreground: 0 0% 100%;
 
   --input: 220 15% 85%;
-  --ring: 162 72% 40%;
+  --ring: 222 61% 47%;
 
-  --chart-1: 162 72% 40%;
+  --chart-1: 222 61% 47%;
   --chart-2: 200 70% 50%;
   --chart-3: 270 60% 55%;
   --chart-4: 35 90% 55%;
@@ -116,9 +116,10 @@
   --terminal-red: 0 72% 51%;
   --terminal-cyan: 190 80% 50%;
 
-  --font-sans: 'Inter', sans-serif;
-  --font-display: 'Space Grotesk', sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
+  --font-sans: 'DM Sans', sans-serif;
+  --font-display: 'DM Sans', sans-serif;
+  --font-mono: 'Fira Code', monospace;
+  --font-brand: 'AA Stetica Medium', sans-serif;
   --radius: .625rem;
 
   --shadow-2xs: 0 1px 2px rgba(0,0,0,0.04);
@@ -167,17 +168,17 @@
   --sidebar: 222 30% 5%;
   --sidebar-foreground: 220 15% 75%;
   --sidebar-border: 222 20% 12%;
-  --sidebar-primary: 162 72% 45%;
+  --sidebar-primary: 222 61% 52%;
   --sidebar-primary-foreground: 0 0% 100%;
   --sidebar-accent: 222 22% 11%;
   --sidebar-accent-foreground: 220 15% 80%;
-  --sidebar-ring: 162 72% 45%;
+  --sidebar-ring: 222 61% 52%;
 
   --popover: 222 22% 10%;
   --popover-foreground: 220 15% 90%;
   --popover-border: 222 15% 16%;
 
-  --primary: 162 72% 45%;
+  --primary: 222 61% 52%;
   --primary-foreground: 0 0% 100%;
 
   --secondary: 222 15% 14%;
@@ -193,9 +194,9 @@
   --destructive-foreground: 0 0% 100%;
 
   --input: 222 15% 18%;
-  --ring: 162 72% 45%;
+  --ring: 222 61% 52%;
 
-  --chart-1: 162 72% 45%;
+  --chart-1: 222 61% 52%;
   --chart-2: 200 70% 50%;
   --chart-3: 270 60% 55%;
   --chart-4: 35 90% 55%;

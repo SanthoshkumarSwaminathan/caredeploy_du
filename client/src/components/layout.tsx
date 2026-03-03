@@ -7,8 +7,8 @@ import {
   Database,
   TableProperties,
   ChevronRight,
-  Hexagon,
 } from "lucide-react";
+import { CareFlowLogo } from "@/stylesheet";
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -28,12 +28,10 @@ function Sidebar() {
       className="fixed left-0 top-0 bottom-0 w-64 bg-sidebar border-r border-sidebar-border flex flex-col z-50"
     >
       <div className="p-5 flex items-center gap-3">
-        <div className="w-9 h-9 rounded-lg bg-primary/15 flex items-center justify-center">
-          <Hexagon className="w-5 h-5 text-primary" strokeWidth={2.5} />
-        </div>
+        <CareFlowLogo size="sm" withShadow={false} />
         <div>
           <h1 className="font-display text-base font-semibold text-sidebar-foreground tracking-tight">
-            FleetDeck
+            CareDeploy
           </h1>
           <p className="text-[11px] font-mono text-sidebar-accent-foreground uppercase tracking-wider">
             Edge Manager
