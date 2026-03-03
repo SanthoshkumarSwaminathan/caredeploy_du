@@ -68,6 +68,10 @@ export const api = {
     update: (id: string, data: Partial<SchemaMapping>) => fetchJson<SchemaMapping>(`/api/mappings/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
     delete: (id: string) => fetchJson<void>(`/api/mappings/${id}`, { method: "DELETE" }),
   },
+
+  sampleData: {
+    clear: () => fetchJson<{ message: string }>("/api/sample-data", { method: "DELETE" }),
+  },
 };
 
 export function invalidateAll() {

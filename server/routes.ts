@@ -229,5 +229,24 @@ export async function registerRoutes(
     });
   });
 
+  app.delete("/api/sample-data", async (_req, res) => {
+    const [nodes, apps, deps, dbConfigs, mappings] = await Promise.all([
+      storage.getEdgeNodes(),
+      storage.getApplications(),
+      storage.getDeployments(),
+      storage.getDatabaseConfigs(),
+      storage.getSchemaMappings(),
+    ]);
+
+    let deleted = 0;
+    for (const d of deps) { await storage.deleteDeployment(d.id); deleted++; }
+    for (const m of mappings) { await storage.deleteSchemaMapping(m.id); deleted++; }
+    for (const c of dbConfigs) { await storage.deleteDatabaseConfig(c.id); deleted++; }
+    for (const a of apps) { await storage.deleteApplication(a.id); deleted++; }
+    for (const n of nodes) { await storage.deleteEdgeNode(n.id); deleted++; }
+
+    res.json({ message: `Cleared ${deleted} sample records` });
+  });
+
   return httpServer;
 }

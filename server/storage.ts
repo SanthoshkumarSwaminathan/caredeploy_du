@@ -34,6 +34,8 @@ export interface IStorage {
   createDeployment(dep: InsertDeployment): Promise<Deployment>;
   updateDeployment(id: string, data: Partial<InsertDeployment>): Promise<Deployment | undefined>;
 
+  deleteDeployment(id: string): Promise<boolean>;
+
   getDatabaseConfigs(): Promise<DatabaseConfig[]>;
   getDatabaseConfig(id: string): Promise<DatabaseConfig | undefined>;
   createDatabaseConfig(config: InsertDatabaseConfig): Promise<DatabaseConfig>;
@@ -141,6 +143,11 @@ export class DatabaseStorage implements IStorage {
   async updateDeployment(id: string, data: Partial<InsertDeployment>): Promise<Deployment | undefined> {
     const [updated] = await db.update(deployments).set(data).where(eq(deployments.id, id)).returning();
     return updated;
+  }
+
+  async deleteDeployment(id: string): Promise<boolean> {
+    const result = await db.delete(deployments).where(eq(deployments.id, id)).returning();
+    return result.length > 0;
   }
 
   async getDatabaseConfigs(): Promise<DatabaseConfig[]> {

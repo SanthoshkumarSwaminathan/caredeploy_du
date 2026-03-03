@@ -1,6 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { api, invalidateAll } from "@/lib/api";
 import { Layout } from "@/components/layout";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
 import {
   Server,
   AppWindow,
@@ -10,6 +12,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
+  Trash2,
 } from "lucide-react";
 
 function StatCard({
@@ -58,6 +61,8 @@ function StatCard({
 }
 
 export default function Dashboard() {
+  const { toast } = useToast();
+
   const { data: stats, isLoading } = useQuery({
     queryKey: ["stats"],
     queryFn: api.stats,
@@ -74,15 +79,47 @@ export default function Dashboard() {
     queryFn: api.deployments.list,
   });
 
+  const clearMutation = useMutation({
+    mutationFn: api.sampleData.clear,
+    onSuccess: (data) => {
+      invalidateAll();
+      toast({ title: "Sample data cleared", description: data.message });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const hasData = (stats?.totalNodes ?? 0) > 0 || (stats?.totalApps ?? 0) > 0;
+
   return (
     <Layout>
-      <div className="mb-8">
-        <h2 className="font-display text-2xl font-bold tracking-tight text-foreground">
-          Command Center
-        </h2>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Monitor your fleet of edge nodes, applications, and deployments
-        </p>
+      <div className="flex items-start justify-between mb-8">
+        <div>
+          <h2 className="font-display text-2xl font-bold tracking-tight text-foreground">
+            Command Center
+          </h2>
+          <p className="text-muted-foreground mt-1 text-sm">
+            Monitor your fleet of edge nodes, applications, and deployments
+          </p>
+        </div>
+        {hasData && (
+          <Button
+            data-testid="button-clear-sample-data"
+            variant="outline"
+            size="sm"
+            className="text-destructive border-destructive/30 hover:bg-destructive/10 gap-2"
+            onClick={() => {
+              if (window.confirm("This will delete ALL nodes, apps, deployments, database configs, and schema mappings. Continue?")) {
+                clearMutation.mutate();
+              }
+            }}
+            disabled={clearMutation.isPending}
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            {clearMutation.isPending ? "Clearing..." : "Clear All Data"}
+          </Button>
+        )}
       </div>
 
       {isLoading ? (
