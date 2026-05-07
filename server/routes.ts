@@ -152,6 +152,11 @@ export async function registerRoutes(
     res.json(mappings);
   });
 
+  app.get("/api/runtime/schema-catalog", async (_req, res) => {
+    const catalog = await storage.getRuntimeSchemaCatalog();
+    res.json(catalog);
+  });
+
   app.post("/api/mappings", async (req, res) => {
     const parsed = insertSchemaMappingSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: parsed.error.message });

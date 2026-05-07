@@ -6,6 +6,26 @@ if (!process.env.DATABASE_URL) {
   throw new Error("DATABASE_URL must be set.");
 }
 
+// Function to extract schema name from DATABASE_URL options (search_path)
+function extractSchemaFromUrl(url: string): string {
+  try {
+    const parsedUrl = new URL(url);
+    const options = parsedUrl.searchParams.get("options");
+    if (options) {
+      const searchPathMatch = options.match(/search_path=([^&]+)/);
+      if (searchPathMatch) {
+         const schemas = decodeURIComponent(searchPathMatch[1]).split(",");
+         return schemas[0].trim();
+      }
+    }
+  } catch (e) {
+    console.error("Failed to parse DATABASE_URL for schema:", e);
+  }
+  return "public";
+}
+
+export const DATABASE_SCHEMA = extractSchemaFromUrl(process.env.DATABASE_URL);
+
 export const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL,
   max: 5,
@@ -18,3 +38,22 @@ pool.on("error", (err) => {
 });
 
 export const db = drizzle(pool, { schema });
+
+function quoteIdentifier(name: string) {
+  return `"${name.replace(/"/g, '""')}"`;
+}
+
+// Helper to ensure schema exists
+export async function setupDbSchema() {
+  if (DATABASE_SCHEMA && DATABASE_SCHEMA !== 'public') {
+    const client = await pool.connect();
+    try {
+      await client.query(`CREATE SCHEMA IF NOT EXISTS ${quoteIdentifier(DATABASE_SCHEMA)}`);
+      console.log(`Database schema '${DATABASE_SCHEMA}' ensured.`);
+    } catch (err) {
+      console.error(`Error ensuring schema '${DATABASE_SCHEMA}':`, err);
+    } finally {
+      client.release();
+    }
+  }
+}

@@ -1,5 +1,5 @@
 import { eq, desc, and } from "drizzle-orm";
-import { db } from "./db";
+import { db, pool, DATABASE_SCHEMA } from "./db";
 import {
   users, edgeNodes, applications, deployments, databaseConfigs, schemaMappings,
   type User, type InsertUser,
@@ -8,7 +8,163 @@ import {
   type Deployment, type InsertDeployment,
   type DatabaseConfig, type InsertDatabaseConfig,
   type SchemaMapping, type InsertSchemaMapping,
+  type RuntimeApplicationInfo,
+  type RuntimeSchemaCatalog,
+  type RuntimeSharedSchemaInfo,
+  type RuntimeTableInfo,
 } from "@shared/schema";
+
+type RuntimeApplicationDefinition = Pick<
+  RuntimeApplicationInfo,
+  "id" | "name" | "description" | "schema" | "port" | "baseUrl" | "relatedSchemas"
+>;
+
+type RuntimeSharedSchemaDefinition = Pick<
+  RuntimeSharedSchemaInfo,
+  "schema" | "label" | "description"
+>;
+
+type SchemaColumnRow = {
+  table_schema: string;
+  table_name: string;
+  column_name: string;
+  data_type: string;
+  is_nullable: "YES" | "NO";
+  column_default: string | null;
+};
+
+type PrimaryKeyRow = {
+  table_schema: string;
+  table_name: string;
+  column_name: string;
+};
+
+function parsePort(value: string | undefined, fallback: number | null) {
+  if (!value) return fallback;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function parseCsv(value: string | undefined) {
+  return (value ?? "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+const SHARED_SCHEMA_NAME = process.env.RUNTIME_SHARED_SCHEMA || "shared";
+const CARESET_SCHEMA_NAME = process.env.RUNTIME_CARESET_SCHEMA || "careset";
+const APPHUB_SCHEMA_NAME = process.env.RUNTIME_APPHUB_SCHEMA || "apphub";
+const CAREDEPLOY_SCHEMA_NAME = process.env.RUNTIME_CAREDEPLOY_SCHEMA || DATABASE_SCHEMA || "caredeploy";
+
+const RUNTIME_APPLICATIONS: RuntimeApplicationDefinition[] = [
+  {
+    id: "careset",
+    name: "CareSet",
+    description: "Indoor tracking and infrastructure management schema surfaced from the running CareSet app.",
+    schema: CARESET_SCHEMA_NAME,
+    port: parsePort(process.env.RUNTIME_CARESET_PORT, 5000),
+    baseUrl: process.env.RUNTIME_CARESET_BASE_URL || "http://127.0.0.1:5000",
+    relatedSchemas: [SHARED_SCHEMA_NAME],
+  },
+  {
+    id: "apphub",
+    name: "AppHub",
+    description: "Python CareApp backend schema for SSO, feature access, NDA records, and application catalog data.",
+    schema: APPHUB_SCHEMA_NAME,
+    port: parsePort(process.env.RUNTIME_APPHUB_PORT, 2020),
+    baseUrl: process.env.RUNTIME_APPHUB_BASE_URL || "http://127.0.0.1:2020",
+    relatedSchemas: [SHARED_SCHEMA_NAME],
+  },
+];
+
+const RUNTIME_SHARED_SCHEMAS: RuntimeSharedSchemaDefinition[] = [
+  {
+    schema: SHARED_SCHEMA_NAME,
+    label: "Shared Identity",
+    description: "Cross-application user records shared between CareSet and AppHub.",
+  },
+  {
+    schema: CAREDEPLOY_SCHEMA_NAME,
+    label: "CareDeploy Control Plane",
+    description: "CareDeploy registry tables, mappings, and deployment metadata stored in the unified database.",
+  },
+  ...parseCsv(process.env.RUNTIME_EXTRA_SCHEMAS).map((schema) => ({
+    schema,
+    label: schema,
+    description: `Additional runtime schema '${schema}' exposed through the live schema explorer.`,
+  })),
+];
+
+function getRuntimeDatabaseName() {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) return "unknown";
+
+  try {
+    const parsed = new URL(databaseUrl);
+    return parsed.pathname.replace(/^\//, "") || "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
+function buildRuntimeTableMap(
+  columnRows: SchemaColumnRow[],
+  primaryKeyRows: PrimaryKeyRow[],
+): Map<string, RuntimeTableInfo[]> {
+  const primaryKeysByTable = new Map<string, Set<string>>();
+
+  for (const row of primaryKeyRows) {
+    const key = `${row.table_schema}.${row.table_name}`;
+    if (!primaryKeysByTable.has(key)) {
+      primaryKeysByTable.set(key, new Set());
+    }
+    primaryKeysByTable.get(key)!.add(row.column_name);
+  }
+
+  const tablesByKey = new Map<string, RuntimeTableInfo>();
+
+  for (const row of columnRows) {
+    const key = `${row.table_schema}.${row.table_name}`;
+    const existing = tablesByKey.get(key);
+    const primaryKeySet = primaryKeysByTable.get(key) ?? new Set<string>();
+
+    if (!existing) {
+      tablesByKey.set(key, {
+        schema: row.table_schema,
+        name: row.table_name,
+        columnCount: 0,
+        primaryKeys: Array.from(primaryKeySet),
+        columns: [],
+      });
+    }
+
+    const table = tablesByKey.get(key)!;
+    table.columns.push({
+      name: row.column_name,
+      dataType: row.data_type,
+      isNullable: row.is_nullable === "YES",
+      defaultValue: row.column_default,
+      isPrimaryKey: primaryKeySet.has(row.column_name),
+    });
+    table.columnCount = table.columns.length;
+  }
+
+  const tablesBySchema = new Map<string, RuntimeTableInfo[]>();
+
+  for (const table of Array.from(tablesByKey.values())) {
+    if (!tablesBySchema.has(table.schema)) {
+      tablesBySchema.set(table.schema, []);
+    }
+    tablesBySchema.get(table.schema)!.push(table);
+  }
+
+  for (const tables of Array.from(tablesBySchema.values())) {
+    tables.sort((left: RuntimeTableInfo, right: RuntimeTableInfo) => left.name.localeCompare(right.name));
+  }
+
+  return tablesBySchema;
+}
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -52,6 +208,7 @@ export interface IStorage {
   deleteSchemaMapping(id: string): Promise<boolean>;
   deleteSchemaMappingsByAppVersion(appId: string, version: string): Promise<boolean>;
   copyMappingsToVersion(appId: string, fromVersion: string, toVersion: string): Promise<SchemaMapping[]>;
+  getRuntimeSchemaCatalog(): Promise<RuntimeSchemaCatalog>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -228,6 +385,76 @@ export class DatabaseStorage implements IStorage {
       version: toVersion,
     }));
     return this.createSchemaMappingsBulk(newMappings as InsertSchemaMapping[]);
+  }
+
+  async getRuntimeSchemaCatalog(): Promise<RuntimeSchemaCatalog> {
+    const schemaNames = Array.from(
+      new Set([
+        ...RUNTIME_APPLICATIONS.map((app) => app.schema),
+        ...RUNTIME_SHARED_SCHEMAS.map((schema) => schema.schema),
+      ]),
+    );
+
+    const [columnResult, primaryKeyResult] = await Promise.all([
+      pool.query<SchemaColumnRow>(
+        `
+          select
+            table_schema,
+            table_name,
+            column_name,
+            data_type,
+            is_nullable,
+            column_default
+          from information_schema.columns
+          where table_schema = any($1::text[])
+          order by table_schema, table_name, ordinal_position
+        `,
+        [schemaNames],
+      ),
+      pool.query<PrimaryKeyRow>(
+        `
+          select
+            kcu.table_schema,
+            kcu.table_name,
+            kcu.column_name
+          from information_schema.table_constraints tc
+          join information_schema.key_column_usage kcu
+            on tc.constraint_name = kcu.constraint_name
+           and tc.table_schema = kcu.table_schema
+          where tc.constraint_type = 'PRIMARY KEY'
+            and kcu.table_schema = any($1::text[])
+          order by kcu.table_schema, kcu.table_name, kcu.ordinal_position
+        `,
+        [schemaNames],
+      ),
+    ]);
+
+    const tablesBySchema = buildRuntimeTableMap(columnResult.rows, primaryKeyResult.rows);
+    const database = getRuntimeDatabaseName();
+
+    return {
+      applications: RUNTIME_APPLICATIONS.map((app) => {
+        const tables = tablesBySchema.get(app.schema) ?? [];
+        return {
+          ...app,
+          database,
+          status: tables.length > 0 ? "connected" : "missing",
+          tableCount: tables.length,
+          columnCount: tables.reduce((count, table) => count + table.columnCount, 0),
+          tables,
+        };
+      }),
+      sharedSchemas: RUNTIME_SHARED_SCHEMAS.map((schema) => {
+        const tables = tablesBySchema.get(schema.schema) ?? [];
+        return {
+          ...schema,
+          database,
+          tableCount: tables.length,
+          columnCount: tables.reduce((count, table) => count + table.columnCount, 0),
+          tables,
+        };
+      }),
+    };
   }
 }
 

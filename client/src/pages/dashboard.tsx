@@ -1,6 +1,7 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { api, invalidateAll } from "@/lib/api";
 import { Layout } from "@/components/layout";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -77,6 +78,11 @@ export default function Dashboard() {
   const { data: deployments } = useQuery({
     queryKey: ["deployments"],
     queryFn: api.deployments.list,
+  });
+
+  const { data: runtimeCatalog } = useQuery({
+    queryKey: ["runtime-catalog"],
+    queryFn: api.runtime.catalog,
   });
 
   const clearMutation = useMutation({
@@ -257,6 +263,80 @@ export default function Dashboard() {
             )}
           </div>
         </div>
+      </div>
+
+      <div className="mt-6 bg-card border border-card-border rounded-xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-card-border flex items-center gap-2">
+          <Database className="w-4 h-4 text-primary" strokeWidth={2} />
+          <h3 className="font-display text-sm font-semibold text-foreground">Detected Runtime Applications</h3>
+          <span className="text-[10px] font-mono text-muted-foreground uppercase tracking-wider ml-auto">
+            PostgreSQL schema inventory
+          </span>
+        </div>
+
+        {(!runtimeCatalog || runtimeCatalog.applications.length === 0) ? (
+          <div className="p-8 text-center">
+            <Database className="w-8 h-8 text-muted-foreground mx-auto mb-3" strokeWidth={1.5} />
+            <p className="text-sm text-muted-foreground">No runtime applications detected yet</p>
+            <p className="text-xs text-muted-foreground mt-1">CareDeploy will show your configured runtime schemas here when they exist.</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-4 p-5">
+            {runtimeCatalog.applications.map((app) => (
+              <div
+                key={app.id}
+                data-testid={`runtime-app-${app.id}`}
+                className="rounded-xl border border-card-border bg-muted/20 p-4"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center">
+                        <AppWindow className="w-4.5 h-4.5 text-primary" strokeWidth={1.8} />
+                      </div>
+                      <div>
+                        <h4 className="font-display text-base font-semibold text-foreground">{app.name}</h4>
+                        <p className="text-xs text-muted-foreground mt-1 max-w-md">{app.description}</p>
+                      </div>
+                    </div>
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className={app.status === "connected" ? "border-terminal-green/30 text-terminal-green" : "border-terminal-red/30 text-terminal-red"}
+                  >
+                    {app.status === "connected" ? "schema detected" : "schema missing"}
+                  </Badge>
+                </div>
+
+                <div className="flex flex-wrap gap-2 mt-4">
+                  <Badge variant="outline" className="text-xs">schema {app.schema}</Badge>
+                  <Badge variant="outline" className="text-xs">{app.tableCount} tables</Badge>
+                  <Badge variant="outline" className="text-xs">{app.columnCount} columns</Badge>
+                  <Badge variant="outline" className="text-xs">{app.database}</Badge>
+                  {app.port ? (
+                    <Badge variant="outline" className="text-xs">port {app.port}</Badge>
+                  ) : null}
+                </div>
+
+                <div className="mt-4">
+                  <p className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground mb-2">
+                    Tables
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {app.tables.slice(0, 6).map((table) => (
+                      <span
+                        key={`${app.id}-${table.name}`}
+                        className="px-2 py-1 rounded-md bg-background border border-card-border text-xs font-mono text-foreground"
+                      >
+                        {table.name}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </Layout>
   );

@@ -1,5 +1,12 @@
 import { queryClient } from "./queryClient";
-import type { EdgeNode, Application, Deployment, DatabaseConfig, SchemaMapping } from "@shared/schema";
+import type {
+  EdgeNode,
+  Application,
+  Deployment,
+  DatabaseConfig,
+  SchemaMapping,
+  RuntimeSchemaCatalog,
+} from "@shared/schema";
 
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -67,6 +74,10 @@ export const api = {
     copyToVersion: (applicationId: string, fromVersion: string, toVersion: string) => fetchJson<SchemaMapping[]>("/api/mappings/copy", { method: "POST", body: JSON.stringify({ applicationId, fromVersion, toVersion }) }),
     update: (id: string, data: Partial<SchemaMapping>) => fetchJson<SchemaMapping>(`/api/mappings/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
     delete: (id: string) => fetchJson<void>(`/api/mappings/${id}`, { method: "DELETE" }),
+  },
+
+  runtime: {
+    catalog: () => fetchJson<RuntimeSchemaCatalog>("/api/runtime/schema-catalog"),
   },
 
   sampleData: {

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { api, invalidateAll } from "@/lib/api";
 import { Layout } from "@/components/layout";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,6 +30,7 @@ import {
   Globe,
   Play,
   Square,
+  TableProperties,
 } from "lucide-react";
 
 export default function Applications() {
@@ -38,6 +40,11 @@ export default function Applications() {
   const { data: apps, isLoading } = useQuery({
     queryKey: ["apps"],
     queryFn: api.apps.list,
+  });
+
+  const { data: runtimeCatalog, isLoading: runtimeLoading } = useQuery({
+    queryKey: ["runtime-catalog"],
+    queryFn: api.runtime.catalog,
   });
 
   const createMutation = useMutation({
@@ -133,6 +140,112 @@ export default function Applications() {
             </form>
           </DialogContent>
         </Dialog>
+      </div>
+
+      <div className="mb-8">
+        <div className="flex items-center gap-2 mb-2">
+          <TableProperties className="w-4 h-4 text-primary" />
+          <h3 className="font-display text-sm font-semibold text-foreground">Detected Runtime Applications</h3>
+        </div>
+        <p className="text-xs text-muted-foreground mb-4">
+          CareDeploy is reading the live PostgreSQL schemas for your deployed runtime applications directly from the unified database connection.
+        </p>
+
+        {runtimeLoading ? (
+          <div className="grid grid-cols-2 gap-4">
+            {[...Array(2)].map((_, i) => (
+              <div key={i} className="h-56 bg-card border border-card-border rounded-xl animate-pulse" />
+            ))}
+          </div>
+        ) : (!runtimeCatalog || runtimeCatalog.applications.length === 0) ? (
+          <div className="bg-card border border-card-border rounded-xl p-10 text-center">
+            <AppWindow className="w-10 h-10 text-muted-foreground mx-auto mb-3" strokeWidth={1.4} />
+            <h3 className="font-display text-base font-semibold text-foreground mb-2">No runtime apps detected</h3>
+            <p className="text-sm text-muted-foreground max-w-lg mx-auto">
+              Once your configured runtime schemas exist in PostgreSQL, this section will list them here with table and column totals.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-4">
+            {runtimeCatalog.applications.map((app) => (
+              <div
+                key={app.id}
+                data-testid={`runtime-card-app-${app.id}`}
+                className="bg-card border border-card-border rounded-xl p-5 animate-slide-up"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                      <AppWindow className="w-5 h-5 text-primary" strokeWidth={1.8} />
+                    </div>
+                    <div>
+                      <h3 className="font-display text-base font-semibold text-foreground">{app.name}</h3>
+                      <p className="text-xs text-muted-foreground mt-1 max-w-lg">{app.description}</p>
+                    </div>
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className={app.status === "connected" ? "border-terminal-green/30 text-terminal-green" : "border-terminal-red/30 text-terminal-red"}
+                  >
+                    {app.status === "connected" ? "connected" : "missing"}
+                  </Badge>
+                </div>
+
+                <div className="flex flex-wrap gap-2 mt-4">
+                  <Badge variant="outline" className="text-xs">schema {app.schema}</Badge>
+                  <Badge variant="outline" className="text-xs">{app.tableCount} tables</Badge>
+                  <Badge variant="outline" className="text-xs">{app.columnCount} columns</Badge>
+                  <Badge variant="outline" className="text-xs">{app.database}</Badge>
+                  {app.port ? (
+                    <Badge variant="outline" className="text-xs">port {app.port}</Badge>
+                  ) : null}
+                </div>
+
+                <div className="mt-4">
+                  <p className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground mb-2">
+                    Related schemas
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {app.relatedSchemas.map((schema) => (
+                      <span
+                        key={`${app.id}-${schema}`}
+                        className="px-2 py-1 rounded-md bg-primary/5 border border-primary/20 text-xs font-mono text-primary"
+                      >
+                        {schema}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-4">
+                  <p className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground mb-2">
+                    Tables
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {app.tables.slice(0, 8).map((table) => (
+                      <div
+                        key={`${app.id}-${table.name}`}
+                        className="flex items-center justify-between px-3 py-2 rounded-lg bg-muted/30 border border-card-border"
+                      >
+                        <span className="text-xs font-mono text-foreground">{table.name}</span>
+                        <span className="text-[10px] font-mono text-muted-foreground">{table.columnCount} cols</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <h3 className="font-display text-sm font-semibold text-foreground">CareDeploy Registry</h3>
+          <p className="text-xs text-muted-foreground mt-1">
+            Deployment records that CareDeploy manages separately from the live schema inventory above.
+          </p>
+        </div>
       </div>
 
       {isLoading ? (

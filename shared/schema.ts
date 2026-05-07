@@ -1,12 +1,56 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp, boolean, jsonb } from "drizzle-orm/pg-core";
+import { pgTable as pgTableBase, text, varchar, integer, timestamp, boolean, jsonb, pgSchema } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const users = pgTable("users", {
+// Helper to extract schema name from DATABASE_URL
+function getDatabaseSchema() {
+  if (typeof process === "undefined" || !process.env?.DATABASE_URL) return "public";
+  try {
+    const url = process.env.DATABASE_URL;
+    const searchParams = new URL(url).searchParams;
+    const options = searchParams.get("options");
+    if (options) {
+      const match = options.match(/search_path=([^&]+)/);
+      if (match) {
+        const schemas = decodeURIComponent(match[1]).split(",");
+        return schemas[0].trim();
+      }
+    }
+  } catch (e) {
+    // Fallback for non-standard URLs or client-side
+  }
+  return "public";
+}
+
+const DATABASE_SCHEMA = getDatabaseSchema();
+export const dbSchema = pgSchema(DATABASE_SCHEMA);
+
+// Helper to define tables within the dynamic schema
+const pgTable = (name: string, columns: any, extra?: any) => {
+  if (DATABASE_SCHEMA === "public") {
+    return pgTableBase(name, columns, extra);
+  }
+  return dbSchema.table(name, columns, extra);
+};
+
+export const sharedSchema = pgSchema("shared");
+
+export const users = sharedSchema.table("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
+  email: text("email"),
+  fullName: text("full_name"),
+  displayName: text("display_name"),
+  role: text("role").default("user"),
+  status: text("status").default("active"),
+  isActive: boolean("is_active").default(true),
+  legacyCaresetId: integer("legacy_careset_id"),
+  allowedPages: text("allowed_pages"),
+  lastLogin: timestamp("last_login"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export const edgeNodes = pgTable("edge_nodes", {
@@ -30,7 +74,7 @@ export const applications = pgTable("applications", {
   description: text("description"),
   repository: text("repository"),
   port: integer("port").notNull().default(3000),
-  envVars: jsonb("env_vars").$type<Record<string, string>>().default({}),
+  envVars: jsonb("env_vars").default({}),
   status: text("status").notNull().default("inactive"),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -74,6 +118,7 @@ export const schemaMappings = pgTable("schema_mappings", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+
 export const insertSchemaMappingSchema = createInsertSchema(schemaMappings).omit({
   id: true,
   createdAt: true,
@@ -85,6 +130,13 @@ export type SchemaMapping = typeof schemaMappings.$inferSelect;
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
+  email: true,
+  fullName: true,
+  displayName: true,
+  role: true,
+  status: true,
+  legacyCaresetId: true,
+  allowedPages: true,
 });
 
 export const insertEdgeNodeSchema = createInsertSchema(edgeNodes).omit({
@@ -119,3 +171,49 @@ export type InsertDeployment = z.infer<typeof insertDeploymentSchema>;
 export type Deployment = typeof deployments.$inferSelect;
 export type InsertDatabaseConfig = z.infer<typeof insertDatabaseConfigSchema>;
 export type DatabaseConfig = typeof databaseConfigs.$inferSelect;
+
+export type RuntimeTableColumn = {
+  name: string;
+  dataType: string;
+  isNullable: boolean;
+  defaultValue: string | null;
+  isPrimaryKey: boolean;
+};
+
+export type RuntimeTableInfo = {
+  schema: string;
+  name: string;
+  columnCount: number;
+  primaryKeys: string[];
+  columns: RuntimeTableColumn[];
+};
+
+export type RuntimeApplicationInfo = {
+  id: string;
+  name: string;
+  description: string;
+  schema: string;
+  database: string;
+  port: number | null;
+  baseUrl: string | null;
+  relatedSchemas: string[];
+  status: "connected" | "missing";
+  tableCount: number;
+  columnCount: number;
+  tables: RuntimeTableInfo[];
+};
+
+export type RuntimeSharedSchemaInfo = {
+  schema: string;
+  label: string;
+  description: string;
+  database: string;
+  tableCount: number;
+  columnCount: number;
+  tables: RuntimeTableInfo[];
+};
+
+export type RuntimeSchemaCatalog = {
+  applications: RuntimeApplicationInfo[];
+  sharedSchemas: RuntimeSharedSchemaInfo[];
+};

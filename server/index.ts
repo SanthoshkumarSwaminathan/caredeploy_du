@@ -1,3 +1,4 @@
+import "dotenv/config";
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
@@ -54,7 +55,27 @@ app.use((req, res, next) => {
   next();
 });
 
+import { setupDbSchema } from "./db";
+import { syncDatabaseSchema } from "./sync";
+import { seedIfEmpty } from "./seed";
+
+function envFlag(name: string, defaultValue: boolean) {
+  const value = process.env[name];
+  if (value == null) return defaultValue;
+  return value.toLowerCase() === "true";
+}
+
 (async () => {
+  // 1. Ensure the schema exists
+  await setupDbSchema();
+
+  // 2. Sync the schema with Drizzle only when explicitly enabled.
+  if (envFlag("ENABLE_DB_SYNC", false)) {
+    await syncDatabaseSchema();
+  } else {
+    log("Skipping database schema synchronization (ENABLE_DB_SYNC=false)", "database");
+  }
+
   await registerRoutes(httpServer, app);
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
@@ -77,21 +98,21 @@ app.use((req, res, next) => {
     await setupVite(httpServer, app);
   }
 
-  const port = 5000;
+  const port = Number(process.env.PORT) || 5000;
   httpServer.listen(
     {
       port,
       host: "0.0.0.0",
-      reusePort: true,
     },
     () => {
       log(`serving on port ${port}`);
-
-      import("./seed").then(({ seedIfEmpty }) => {
+      if (envFlag("AUTO_SEED_ON_STARTUP", process.env.NODE_ENV !== "production")) {
         seedIfEmpty().catch((err) => {
           console.error("Seed failed (non-fatal):", err);
         });
-      });
+      } else {
+        log("Skipping sample data seed (AUTO_SEED_ON_STARTUP=false)", "seed");
+      }
     },
   );
 })();

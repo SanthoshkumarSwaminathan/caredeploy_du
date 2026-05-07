@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, invalidateAll } from "@/lib/api";
 import { Layout } from "@/components/layout";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogContent,
@@ -13,6 +12,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -20,28 +21,49 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import {
-  Plus,
-  TableProperties,
-  Trash2,
   ArrowRight,
+  Columns3,
   Copy,
   Filter,
-  Columns3,
+  Plus,
   Table2,
+  TableProperties,
+  Trash2,
 } from "lucide-react";
 
 const FIELD_TYPES = [
-  "text", "varchar", "integer", "bigint", "boolean",
-  "timestamp", "date", "jsonb", "uuid", "decimal", "serial",
+  "text",
+  "varchar",
+  "integer",
+  "bigint",
+  "boolean",
+  "timestamp",
+  "date",
+  "jsonb",
+  "uuid",
+  "decimal",
+  "serial",
 ];
+
+function formatDefaultValue(defaultValue: string | null) {
+  if (!defaultValue) return "none";
+  return defaultValue.length > 36 ? `${defaultValue.slice(0, 33)}...` : defaultValue;
+}
 
 export default function SchemaMappings() {
   const [open, setOpen] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
   const [filterApp, setFilterApp] = useState<string>("all");
   const [filterVersion, setFilterVersion] = useState<string>("all");
+  const [selectedSchemaView, setSelectedSchemaView] = useState<string>("careset");
+  const [selectedApp, setSelectedApp] = useState("");
+  const [formVersion, setFormVersion] = useState("");
+  const [copyApp, setCopyApp] = useState("");
+  const [copyFrom, setCopyFrom] = useState("");
+  const [copyTo, setCopyTo] = useState("");
   const { toast } = useToast();
 
   const { data: apps } = useQuery({
@@ -54,31 +76,44 @@ export default function SchemaMappings() {
     queryFn: api.mappings.list,
   });
 
-  const filteredMappings = (allMappings || []).filter((m) => {
-    if (filterApp !== "all" && m.applicationId !== filterApp) return false;
-    if (filterVersion !== "all" && m.version !== filterVersion) return false;
+  const { data: runtimeCatalog, isLoading: runtimeLoading } = useQuery({
+    queryKey: ["runtime-catalog"],
+    queryFn: api.runtime.catalog,
+  });
+
+  const filteredMappings = (allMappings || []).filter((mapping) => {
+    if (filterApp !== "all" && mapping.applicationId !== filterApp) return false;
+    if (filterVersion !== "all" && mapping.version !== filterVersion) return false;
     return true;
   });
 
-  const versions = [...new Set((allMappings || []).map((m) => m.version))].sort();
+  const versions = Array.from(new Set((allMappings || []).map((mapping) => mapping.version))).sort();
   const appVersions = filterApp !== "all"
-    ? [...new Set((allMappings || []).filter((m) => m.applicationId === filterApp).map((m) => m.version))].sort()
+    ? Array.from(new Set(
+      (allMappings || [])
+        .filter((mapping) => mapping.applicationId === filterApp)
+        .map((mapping) => mapping.version),
+    )).sort()
     : versions;
 
-  const groupedByTable = filteredMappings.reduce<Record<string, typeof filteredMappings>>((acc, m) => {
-    const key = `${m.sourceTable} → ${m.targetTable}`;
+  const groupedByTable = filteredMappings.reduce<Record<string, typeof filteredMappings>>((acc, mapping) => {
+    const key = `${mapping.sourceTable} -> ${mapping.targetTable}`;
     if (!acc[key]) acc[key] = [];
-    acc[key].push(m);
+    acc[key].push(mapping);
     return acc;
   }, {});
 
-  const appMap = new Map((apps || []).map((a) => [a.id, a]));
-
-  const [selectedApp, setSelectedApp] = useState("");
-  const [formVersion, setFormVersion] = useState("");
+  const appMap = new Map((apps || []).map((app) => [app.id, app]));
+  const runtimeSchemas = [
+    ...(runtimeCatalog?.applications ?? []),
+    ...(runtimeCatalog?.sharedSchemas ?? []),
+  ];
+  const selectedRuntimeSchema =
+    runtimeSchemas.find((schema) => schema.schema === selectedSchemaView) ??
+    runtimeSchemas[0];
 
   const createMutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) => api.mappings.create(data as any),
+    mutationFn: (data: Record<string, unknown>) => api.mappings.create(data as never),
     onSuccess: () => {
       invalidateAll();
       setOpen(false);
@@ -99,13 +134,9 @@ export default function SchemaMappings() {
 
   const toggleMutation = useMutation({
     mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
-      api.mappings.update(id, { isActive } as any),
+      api.mappings.update(id, { isActive } as never),
     onSuccess: () => invalidateAll(),
   });
-
-  const [copyApp, setCopyApp] = useState("");
-  const [copyFrom, setCopyFrom] = useState("");
-  const [copyTo, setCopyTo] = useState("");
 
   const copyMutation = useMutation({
     mutationFn: () => api.mappings.copyToVersion(copyApp, copyFrom, copyTo),
@@ -144,7 +175,7 @@ export default function SchemaMappings() {
             Schema Mapping
           </h2>
           <p className="text-muted-foreground mt-1 text-sm">
-            Map each app's original database fields to the unified central database
+            Map each app&apos;s original database fields to the unified central database
           </p>
         </div>
 
@@ -235,7 +266,7 @@ export default function SchemaMappings() {
                   <div className="space-y-3 p-4 rounded-lg bg-muted/30 border border-card-border">
                     <div className="flex items-center gap-2 mb-2">
                       <Table2 className="w-4 h-4 text-terminal-amber" />
-                      <span className="text-xs font-mono text-muted-foreground uppercase tracking-wider">Source (App's DB)</span>
+                      <span className="text-xs font-mono text-muted-foreground uppercase tracking-wider">Source (App DB)</span>
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="sourceTable">Table</Label>
@@ -252,8 +283,8 @@ export default function SchemaMappings() {
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          {FIELD_TYPES.map((t) => (
-                            <SelectItem key={t} value={t}>{t}</SelectItem>
+                          {FIELD_TYPES.map((fieldType) => (
+                            <SelectItem key={fieldType} value={fieldType}>{fieldType}</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
@@ -280,8 +311,8 @@ export default function SchemaMappings() {
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          {FIELD_TYPES.map((t) => (
-                            <SelectItem key={t} value={t}>{t}</SelectItem>
+                          {FIELD_TYPES.map((fieldType) => (
+                            <SelectItem key={fieldType} value={fieldType}>{fieldType}</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
@@ -293,7 +324,7 @@ export default function SchemaMappings() {
                   <Label htmlFor="transformRule">Transform Rule (optional)</Label>
                   <Input data-testid="input-transform-rule" id="transformRule" name="transformRule" placeholder="LOWER(value), CAST(value AS integer), CONCAT(first, ' ', last)" />
                   <p className="text-[10px] text-muted-foreground font-mono">
-                    SQL expression to transform the value during migration. Use "value" as placeholder for the source field.
+                    SQL expression to transform the value during migration. Use &quot;value&quot; as placeholder for the source field.
                   </p>
                 </div>
 
@@ -314,18 +345,140 @@ export default function SchemaMappings() {
           <div>
             <h3 className="font-display text-sm font-semibold text-foreground mb-1">How Schema Mapping Works</h3>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Each of your Replit apps has its own database tables and field names. When consolidating into a single central database,
-              this lookup table defines how each app's original fields map to the unified schema. Mappings are versioned — when you
-              update an app in Replit and deploy a new version, use <strong>"Copy to Version"</strong> to carry forward existing mappings,
-              then adjust only the fields that changed.
+              Each of your apps has its own database tables and field names. When consolidating into a single central database,
+              this lookup table defines how original fields map to the unified schema. Mappings are versioned, so when a new app
+              version ships you can copy the last mapping set forward and adjust only what changed.
             </p>
           </div>
         </div>
       </div>
 
+      <div className="bg-card border border-card-border rounded-xl p-5 mb-6">
+        <div className="flex items-start justify-between gap-4 mb-4">
+          <div>
+            <h3 className="font-display text-sm font-semibold text-foreground">Live Schema Explorer</h3>
+            <p className="text-xs text-muted-foreground mt-1">
+              Table and column details are read directly from PostgreSQL for the configured runtime, shared identity, and CareDeploy schemas.
+            </p>
+          </div>
+          <Select value={selectedSchemaView} onValueChange={setSelectedSchemaView}>
+            <SelectTrigger className="w-56">
+              <SelectValue placeholder="Select schema" />
+            </SelectTrigger>
+            <SelectContent>
+              {runtimeSchemas.map((schema) => {
+                const label = "name" in schema ? schema.name : schema.label;
+                return (
+                  <SelectItem key={schema.schema} value={schema.schema}>
+                    {label} ({schema.schema})
+                  </SelectItem>
+                );
+              })}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {runtimeLoading ? (
+          <div className="space-y-3">
+            {[...Array(3)].map((_, i) => (
+              <div key={i} className="h-20 bg-muted/30 border border-card-border rounded-xl animate-pulse" />
+            ))}
+          </div>
+        ) : !selectedRuntimeSchema ? (
+          <div className="rounded-xl border border-card-border bg-muted/20 p-8 text-center">
+            <TableProperties className="w-10 h-10 text-muted-foreground mx-auto mb-3" strokeWidth={1.4} />
+            <p className="text-sm text-muted-foreground">No runtime schema details detected yet.</p>
+          </div>
+        ) : (
+          <div>
+            <div className="flex flex-wrap gap-2 mb-4">
+              <Badge variant="outline" className="text-xs">{selectedRuntimeSchema.schema}</Badge>
+              <Badge variant="outline" className="text-xs">{selectedRuntimeSchema.database}</Badge>
+              <Badge variant="outline" className="text-xs">{selectedRuntimeSchema.tableCount} tables</Badge>
+              <Badge variant="outline" className="text-xs">{selectedRuntimeSchema.columnCount} columns</Badge>
+              {"port" in selectedRuntimeSchema && selectedRuntimeSchema.port ? (
+                <Badge variant="outline" className="text-xs">port {selectedRuntimeSchema.port}</Badge>
+              ) : null}
+              {"relatedSchemas" in selectedRuntimeSchema
+                ? selectedRuntimeSchema.relatedSchemas.map((schema) => (
+                  <Badge key={`${selectedRuntimeSchema.schema}-${schema}`} variant="outline" className="text-xs">
+                    related {schema}
+                  </Badge>
+                ))
+                : null}
+            </div>
+
+            <Accordion type="single" collapsible className="w-full">
+              {selectedRuntimeSchema.tables.map((table) => (
+                <AccordionItem
+                  key={`${selectedRuntimeSchema.schema}-${table.name}`}
+                  value={`${selectedRuntimeSchema.schema}-${table.name}`}
+                  className="border-card-border"
+                >
+                  <AccordionTrigger className="hover:no-underline">
+                    <div className="flex items-center justify-between w-full pr-4 gap-4">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                          <Table2 className="w-4 h-4 text-primary" strokeWidth={1.8} />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-foreground font-mono">{table.name}</p>
+                          <p className="text-xs text-muted-foreground">{table.columnCount} columns</p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-2 justify-end">
+                        {table.primaryKeys.length > 0 ? table.primaryKeys.map((primaryKey) => (
+                          <Badge key={`${table.name}-${primaryKey}`} variant="outline" className="text-[10px]">
+                            pk {primaryKey}
+                          </Badge>
+                        )) : (
+                          <Badge variant="outline" className="text-[10px]">no primary key</Badge>
+                        )}
+                      </div>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent>
+                    <div className="rounded-xl border border-card-border overflow-hidden">
+                      <div className="grid grid-cols-[1.2fr_1fr_auto_1.2fr] gap-x-4 px-4 py-2 border-b border-card-border/60 text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
+                        <span>Column</span>
+                        <span>Type</span>
+                        <span>Null</span>
+                        <span>Default / Key</span>
+                      </div>
+                      <div className="divide-y divide-card-border/60">
+                        {table.columns.map((column) => (
+                          <div
+                            key={`${table.name}-${column.name}`}
+                            className="grid grid-cols-[1.2fr_1fr_auto_1.2fr] gap-x-4 px-4 py-3 items-center"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="text-sm font-mono text-foreground truncate">{column.name}</span>
+                              {column.isPrimaryKey ? (
+                                <Badge variant="outline" className="text-[10px] border-primary/30 text-primary">pk</Badge>
+                              ) : null}
+                            </div>
+                            <span className="text-xs font-mono text-muted-foreground">{column.dataType}</span>
+                            <span className="text-xs font-mono text-muted-foreground">
+                              {column.isNullable ? "yes" : "no"}
+                            </span>
+                            <span className="text-xs font-mono text-muted-foreground truncate">
+                              {column.isPrimaryKey ? "primary key" : formatDefaultValue(column.defaultValue)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          </div>
+        )}
+      </div>
+
       <div className="flex items-center gap-3 mb-6">
         <Filter className="w-4 h-4 text-muted-foreground" />
-        <Select value={filterApp} onValueChange={(v) => { setFilterApp(v); setFilterVersion("all"); }}>
+        <Select value={filterApp} onValueChange={(value) => { setFilterApp(value); setFilterVersion("all"); }}>
           <SelectTrigger data-testid="filter-app" className="w-48">
             <SelectValue placeholder="All apps" />
           </SelectTrigger>
@@ -342,8 +495,8 @@ export default function SchemaMappings() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Versions</SelectItem>
-            {appVersions.map((v) => (
-              <SelectItem key={v} value={v}>v{v}</SelectItem>
+            {appVersions.map((version) => (
+              <SelectItem key={version} value={version}>v{version}</SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -363,13 +516,13 @@ export default function SchemaMappings() {
           <TableProperties className="w-12 h-12 text-muted-foreground mx-auto mb-4" strokeWidth={1.2} />
           <h3 className="font-display text-lg font-semibold text-foreground mb-2">No schema mappings yet</h3>
           <p className="text-sm text-muted-foreground max-w-md mx-auto">
-            Add field mappings to define how each app's database tables and columns translate to your central unified database.
+            Add field mappings to define how each app&apos;s database tables and columns translate to your central unified database.
           </p>
         </div>
       ) : (
         <div className="space-y-4">
           {Object.entries(groupedByTable).map(([tableKey, mappings]) => {
-            const [sourceTable, targetTable] = tableKey.split(" → ");
+            const [sourceTable, targetTable] = tableKey.split(" -> ");
             const appName = appMap.get(mappings[0].applicationId)?.name || "Unknown";
             const version = mappings[0].version;
 
@@ -404,42 +557,42 @@ export default function SchemaMappings() {
                 </div>
 
                 <div className="divide-y divide-card-border/50">
-                  {mappings.map((m) => (
+                  {mappings.map((mapping) => (
                     <div
-                      key={m.id}
-                      data-testid={`row-mapping-${m.id}`}
+                      key={mapping.id}
+                      data-testid={`row-mapping-${mapping.id}`}
                       className="grid grid-cols-[1fr_auto_1fr_auto_auto_auto] gap-x-4 px-5 py-2.5 items-center hover:bg-muted/20 transition-colors"
                     >
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-mono text-foreground">{m.sourceField}</span>
-                        <span className="text-[10px] font-mono text-muted-foreground px-1.5 py-0.5 rounded bg-muted">{m.sourceType}</span>
+                        <span className="text-sm font-mono text-foreground">{mapping.sourceField}</span>
+                        <span className="text-[10px] font-mono text-muted-foreground px-1.5 py-0.5 rounded bg-muted">{mapping.sourceType}</span>
                       </div>
                       <ArrowRight className="w-3.5 h-3.5 text-muted-foreground" />
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-mono text-foreground">{m.targetField}</span>
-                        <span className="text-[10px] font-mono text-primary/70 px-1.5 py-0.5 rounded bg-primary/5">{m.targetType}</span>
+                        <span className="text-sm font-mono text-foreground">{mapping.targetField}</span>
+                        <span className="text-[10px] font-mono text-primary/70 px-1.5 py-0.5 rounded bg-primary/5">{mapping.targetType}</span>
                       </div>
                       <div className="w-36">
-                        {m.transformRule ? (
+                        {mapping.transformRule ? (
                           <span className="text-[10px] font-mono text-terminal-cyan bg-terminal-cyan/10 px-2 py-0.5 rounded truncate block">
-                            {m.transformRule}
+                            {mapping.transformRule}
                           </span>
                         ) : (
                           <span className="text-[10px] text-muted-foreground">direct</span>
                         )}
                       </div>
                       <Switch
-                        data-testid={`switch-mapping-${m.id}`}
-                        checked={m.isActive}
-                        onCheckedChange={(isActive) => toggleMutation.mutate({ id: m.id, isActive })}
+                        data-testid={`switch-mapping-${mapping.id}`}
+                        checked={mapping.isActive}
+                        onCheckedChange={(isActive) => toggleMutation.mutate({ id: mapping.id, isActive })}
                         className="scale-75"
                       />
                       <Button
-                        data-testid={`button-delete-mapping-${m.id}`}
+                        data-testid={`button-delete-mapping-${mapping.id}`}
                         variant="ghost"
                         size="icon"
                         className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                        onClick={() => deleteMutation.mutate(m.id)}
+                        onClick={() => deleteMutation.mutate(mapping.id)}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </Button>

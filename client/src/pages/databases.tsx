@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { api, invalidateAll } from "@/lib/api";
 import { Layout } from "@/components/layout";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,6 +22,7 @@ import {
   Server,
   Shield,
   Layers,
+  TableProperties,
 } from "lucide-react";
 
 export default function Databases() {
@@ -30,6 +32,11 @@ export default function Databases() {
   const { data: configs, isLoading } = useQuery({
     queryKey: ["databases"],
     queryFn: api.databases.list,
+  });
+
+  const { data: runtimeCatalog, isLoading: runtimeLoading } = useQuery({
+    queryKey: ["runtime-catalog"],
+    queryFn: api.runtime.catalog,
   });
 
   const createMutation = useMutation({
@@ -153,6 +160,90 @@ export default function Databases() {
             </p>
           </div>
         </div>
+      </div>
+
+      <div className="mb-8">
+        <div className="flex items-center gap-2 mb-2">
+          <TableProperties className="w-4 h-4 text-primary" />
+          <h3 className="font-display text-sm font-semibold text-foreground">Live Schema Registry</h3>
+        </div>
+        <p className="text-xs text-muted-foreground mb-4">
+          These schema summaries are introspected directly from PostgreSQL so you can verify the actual deployed database layout inside CareDeploy.
+        </p>
+
+        {runtimeLoading ? (
+          <div className="grid grid-cols-3 gap-4">
+            {[...Array(3)].map((_, i) => (
+              <div key={i} className="h-64 bg-card border border-card-border rounded-xl animate-pulse" />
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-3 gap-4">
+            {[...(runtimeCatalog?.applications ?? []), ...(runtimeCatalog?.sharedSchemas ?? [])].map((schemaItem) => {
+              const label = "name" in schemaItem ? schemaItem.name : schemaItem.label;
+              return (
+                <div
+                  key={`${schemaItem.schema}-${label}`}
+                  className="bg-card border border-card-border rounded-xl p-5 animate-slide-up"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                        <Database className="w-5 h-5 text-primary" strokeWidth={1.8} />
+                      </div>
+                      <div>
+                        <h3 className="font-display text-sm font-semibold text-foreground">{label}</h3>
+                        <p className="text-xs text-muted-foreground mt-1">{schemaItem.description}</p>
+                      </div>
+                    </div>
+                    <Badge variant="outline" className="text-xs">
+                      {schemaItem.schema}
+                    </Badge>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2 mt-4">
+                    <Badge variant="outline" className="text-xs">{schemaItem.database}</Badge>
+                    <Badge variant="outline" className="text-xs">{schemaItem.tableCount} tables</Badge>
+                    <Badge variant="outline" className="text-xs">{schemaItem.columnCount} columns</Badge>
+                    {"port" in schemaItem && schemaItem.port ? (
+                      <Badge variant="outline" className="text-xs">port {schemaItem.port}</Badge>
+                    ) : null}
+                  </div>
+
+                  {"relatedSchemas" in schemaItem && schemaItem.relatedSchemas.length > 0 ? (
+                    <div className="mt-4">
+                      <p className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground mb-2">
+                        Related schemas
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {schemaItem.relatedSchemas.map((schema) => (
+                          <span
+                            key={`${schemaItem.schema}-${schema}`}
+                            className="px-2 py-1 rounded-md bg-primary/5 border border-primary/20 text-xs font-mono text-primary"
+                          >
+                            {schema}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  <div className="mt-4 space-y-2">
+                    {schemaItem.tables.slice(0, 6).map((table) => (
+                      <div
+                        key={`${schemaItem.schema}-${table.name}`}
+                        className="flex items-center justify-between rounded-lg border border-card-border bg-muted/20 px-3 py-2"
+                      >
+                        <span className="text-xs font-mono text-foreground">{table.name}</span>
+                        <span className="text-[10px] font-mono text-muted-foreground">{table.columnCount} cols</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {isLoading ? (
