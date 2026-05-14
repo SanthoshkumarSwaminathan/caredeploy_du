@@ -6,6 +6,7 @@ import type {
   DatabaseConfig,
   SchemaMapping,
   RuntimeSchemaCatalog,
+  DeploymentExecuteRequest,
 } from "@shared/schema";
 
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
@@ -54,6 +55,8 @@ export const api = {
     byApp: (appId: string) => fetchJson<Deployment[]>(`/api/deployments/app/${appId}`),
     byNode: (nodeId: string) => fetchJson<Deployment[]>(`/api/deployments/node/${nodeId}`),
     create: (data: Partial<Deployment>) => fetchJson<Deployment>("/api/deployments", { method: "POST", body: JSON.stringify(data) }),
+    execute: (data: DeploymentExecuteRequest) =>
+      fetchJson<Deployment>("/api/deployments/execute", { method: "POST", body: JSON.stringify(data) }),
     update: (id: string, data: Partial<Deployment>) => fetchJson<Deployment>(`/api/deployments/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
   },
 

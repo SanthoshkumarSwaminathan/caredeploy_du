@@ -217,3 +217,37 @@ export type RuntimeSchemaCatalog = {
   applications: RuntimeApplicationInfo[];
   sharedSchemas: RuntimeSharedSchemaInfo[];
 };
+
+export const deploymentProcessManagerSchema = z.enum(["pm2", "systemd"]);
+
+export const deploymentManifestSchema = z.object({
+  runtime: z.string().min(1).default("generic"),
+  schemaName: z.string().min(1).optional().nullable(),
+  deployPath: z.string().min(1),
+  installCommand: z.string().optional().nullable(),
+  buildCommand: z.string().optional().nullable(),
+  migrationCommand: z.string().optional().nullable(),
+  startCommand: z.string().min(1),
+  healthcheckUrl: z.string().optional().nullable(),
+  processManager: deploymentProcessManagerSchema.default("pm2"),
+  serviceName: z.string().min(1),
+  port: z.number().int().positive().optional().nullable(),
+  envFileName: z.string().min(1).default(".env"),
+  defaultRef: z.string().optional().nullable(),
+});
+
+export const deploymentExecuteSchema = z.object({
+  applicationId: z.string().optional().nullable(),
+  applicationName: z.string().min(1),
+  description: z.string().optional().nullable(),
+  nodeId: z.string().min(1),
+  version: z.string().min(1),
+  repository: z.string().min(1),
+  ref: z.string().optional().nullable(),
+  envFileContents: z.string().optional().nullable(),
+  manifest: deploymentManifestSchema.partial().optional(),
+});
+
+export type DeploymentProcessManager = z.infer<typeof deploymentProcessManagerSchema>;
+export type DeploymentManifest = z.infer<typeof deploymentManifestSchema>;
+export type DeploymentExecuteRequest = z.infer<typeof deploymentExecuteSchema>;

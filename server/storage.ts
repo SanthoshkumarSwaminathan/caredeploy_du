@@ -188,7 +188,7 @@ export interface IStorage {
   getDeploymentsByNode(nodeId: string): Promise<Deployment[]>;
   getDeployment(id: string): Promise<Deployment | undefined>;
   createDeployment(dep: InsertDeployment): Promise<Deployment>;
-  updateDeployment(id: string, data: Partial<InsertDeployment>): Promise<Deployment | undefined>;
+  updateDeployment(id: string, data: Partial<Deployment>): Promise<Deployment | undefined>;
 
   deleteDeployment(id: string): Promise<boolean>;
 
@@ -297,7 +297,7 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
-  async updateDeployment(id: string, data: Partial<InsertDeployment>): Promise<Deployment | undefined> {
+  async updateDeployment(id: string, data: Partial<Deployment>): Promise<Deployment | undefined> {
     const [updated] = await db.update(deployments).set(data).where(eq(deployments.id, id)).returning();
     return updated;
   }
